@@ -1,0 +1,7 @@
+**
+!requirements.txt
+!alembic.ini
+!alembic/**
+!app/**
+!docker-entrypoint.sh
+**/__pycache__

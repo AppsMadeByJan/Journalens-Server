@@ -1,0 +1,15 @@
+services:
+  journalens:
+    image: ghcr.io/appsmadebyjan/journalens-server:latest
+    container_name: journalens
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      ADMIN_USERNAME: admin
+      ADMIN_PASSWORD: ""                      # invullen; alleen gebruikt bij de eerste start
+      PHOTON_URL: https://photon.komoot.io    # openbaar, of je eigen Photon; "" = geen plaatsnamen
+      DEFAULT_TIMEZONE: Europe/Amsterdam
+      COOKIE_SECURE: "true"                   # "false" als de app via http verbindt
+    volumes:
+      - ./data:/data
