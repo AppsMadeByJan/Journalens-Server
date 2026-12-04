@@ -1,8 +1,8 @@
 """
 Turns an uploaded photo (JPEG/HEIC/PNG/...) into the three files a Photo row
 points at: the original as uploaded, a browser-displayable JPEG (HEIC doesn't
-render in Safari/Chrome directly), and a thumbnail for the "alle foto's"
-grid, entry-card mosaics, and "Op deze dag" cards — so those overviews never
+render in Safari/Chrome directly), and a thumbnail for the "all photos"
+grid, entry-card mosaics, and "On This Day" cards — so those overviews never
 have to load full originals.
 """
 from __future__ import annotations

@@ -52,7 +52,7 @@ _TIMEZONE_BUG_FIXED_AT = datetime(2026, 9, 19, tzinfo=timezone.utc)
 @router.post("/reset-database", status_code=204)
 def reset_database(body: ResetDatabaseRequest, db: Session = Depends(get_db)) -> None:
     if not body.confirm:
-        raise HTTPException(status_code=400, detail="Bevestiging vereist (confirm: true) om de database te resetten")
+        raise HTTPException(status_code=400, detail="Confirmation required (confirm: true) to reset the database")
 
     settings = get_settings()
 
@@ -231,7 +231,7 @@ def backfill_weather(
 ) -> BackfillWeatherResult:
     """Weather is normally only fetched lazily when an entry is opened
     individually (see entries.py's _ensure_weather_cached) — list views
-    (Op deze dag, a dagboek-pagina) show a lot of entries that were never
+    (On This Day, a journal page) show a lot of entries that were never
     opened one-by-one, so their weather stays empty until this runs once."""
     queued = db.scalar(select(func.count()).select_from(_needs_weather_stmt().subquery())) or 0
     if queued:

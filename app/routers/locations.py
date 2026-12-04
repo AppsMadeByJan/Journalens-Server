@@ -1,4 +1,4 @@
-"""Settings-page backend: naming addresses ("Thuis") and merging duplicate
+"""Settings-page backend: naming addresses ("Home") and merging duplicate
 resolves of the same real-world place — see app/services/locations.py."""
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
@@ -47,13 +47,13 @@ def search(q: str = Query(min_length=2)) -> list[LocationSearchResult]:
 def _get_location_or_404(db: Session, location_id: int) -> Location:
     location = db.get(Location, location_id)
     if location is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Locatie niet gevonden")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Location not found")
     return location
 
 
 @router.get("/{location_id}", response_model=LocationOut)
 def get_location(location_id: int, db: Session = Depends(get_db)) -> Location:
-    """Resolves through the merge chain — the "meer op deze locatie" page
+    """Resolves through the merge chain — the "more at this location" page
     should show the canonical place's info even when reached via an alias
     id (e.g. an entry that still points at a since-merged-in location)."""
     location = _get_location_or_404(db, location_id)

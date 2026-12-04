@@ -20,8 +20,8 @@ def get_media_file(path: str) -> FileResponse:
 
     # Reject any path that escapes media_dir (e.g. "../../etc/passwd").
     if media_root not in target.parents and target != media_root:
-        raise HTTPException(status_code=404, detail="Niet gevonden")
+        raise HTTPException(status_code=404, detail="Not found")
     if not target.is_file():
-        raise HTTPException(status_code=404, detail="Niet gevonden")
+        raise HTTPException(status_code=404, detail="Not found")
 
     return FileResponse(target)

@@ -42,7 +42,7 @@ def create_journal(body: JournalCreate, db: Session = Depends(get_db)) -> Journa
 def _get_journal_or_404(db: Session, journal_id: int) -> Journal:
     journal = db.get(Journal, journal_id)
     if journal is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dagboek niet gevonden")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Journal not found")
     return journal
 
 

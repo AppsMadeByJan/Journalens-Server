@@ -7,9 +7,9 @@ services:
       - "8000:8000"
     environment:
       ADMIN_USERNAME: admin
-      ADMIN_PASSWORD: ""                      # invullen; alleen gebruikt bij de eerste start
-      PHOTON_URL: https://photon.komoot.io    # openbaar, of je eigen Photon; "" = geen plaatsnamen
+      ADMIN_PASSWORD: ""                      # fill in; only used on the first start
+      PHOTON_URL: https://photon.komoot.io    # public, or your own Photon; "" = no place names
       DEFAULT_TIMEZONE: Europe/Amsterdam
-      COOKIE_SECURE: "true"                   # "false" als de app via http verbindt
+      COOKIE_SECURE: "true"                   # "true" if the app uses an https:// address, "false" for http://
     volumes:
       - ./data:/data

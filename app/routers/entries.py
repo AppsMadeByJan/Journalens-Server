@@ -41,14 +41,14 @@ def _entry_query():
 def _get_entry_or_404(db: Session, entry_id: int) -> Entry:
     entry = db.scalars(_entry_query().where(Entry.id == entry_id)).first()
     if entry is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Entry niet gevonden")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Entry not found")
     return entry
 
 
 def _get_journal_or_404(db: Session, journal_id: int) -> Journal:
     journal = db.get(Journal, journal_id)
     if journal is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dagboek niet gevonden")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Journal not found")
     return journal
 
 
@@ -102,13 +102,13 @@ def list_entries(
     db: Session = Depends(get_db),
 ) -> list[Entry]:
     """`date` filters to one calendar day in the server's default_timezone —
-    used by Vandaag's date navigation, which needs "everything written on
+    used by Today's date navigation, which needs "everything written on
     this specific day" and can't rely on the default recency-limited list
     (a browsed-to date can easily be older than the most recent `limit`
     entries).
 
-    `location_id` is merge-aware (see location_alias_ids) — "alle entries
-    op deze locatie" should include entries pointing at any alias that got
+    `location_id` is merge-aware (see location_alias_ids) — "all entries
+    at this location" should include entries pointing at any alias that got
     merged into it, not just that exact row."""
     stmt = _entry_query().order_by(Entry.entry_date.desc()).limit(min(limit, 200)).offset(offset)
     if journal_id:
@@ -117,7 +117,7 @@ def list_entries(
     if location_id is not None:
         location = db.get(Location, location_id)
         if location is None:
-            raise HTTPException(status_code=404, detail="Locatie niet gevonden")
+            raise HTTPException(status_code=404, detail="Location not found")
         canonical = resolve_location(location)
         alias_ids = location_alias_ids(db, canonical.id)
         stmt = stmt.where(Entry.location_id.in_(alias_ids))
@@ -182,12 +182,12 @@ def create_entry(
 
     # An import takes the entry as it is, like the server's own Day One import.
     if not import_id and journal.entry_type == EntryType.PHOTO and not photo_uploads:
-        raise HTTPException(status_code=422, detail="Dit dagboek vereist minstens één foto per entry")
+        raise HTTPException(status_code=422, detail="This journal requires at least one photo per entry")
     if not import_id and journal.entry_type == EntryType.TEXT_ONLY and photo_uploads:
-        raise HTTPException(status_code=422, detail="Dit is een tekst-only dagboek, foto's zijn niet toegestaan")
+        raise HTTPException(status_code=422, detail="This is a text-only journal; photos aren't allowed")
 
     if import_id and db.scalar(select(Entry.id).where(Entry.day_one_uuid == import_id)) is not None:
-        raise HTTPException(status_code=409, detail="Deze entry is al geïmporteerd")
+        raise HTTPException(status_code=409, detail="This entry has already been imported")
 
     entry = Entry(
         journal_id=journal.id,
@@ -228,14 +228,14 @@ def create_entry(
         if first_photo.taken_at is not None:
             entry.entry_date = first_photo.taken_at
         else:
-            warnings.append(EntryCreateWarning(code="missing_date", message="Geen datum gevonden in de EXIF-data van de eerste foto"))
+            warnings.append(EntryCreateWarning(code="missing_date", message="No date found in the EXIF data of the first photo"))
 
         if first_photo.latitude is not None and first_photo.longitude is not None:
             entry.location = get_or_create_location(db, first_photo.latitude, first_photo.longitude)
             entry.location_was_manual = False
         elif entry.location_id is None:
             warnings.append(
-                EntryCreateWarning(code="missing_location", message="Geen locatie gevonden in de EXIF-data van de eerste foto")
+                EntryCreateWarning(code="missing_location", message="No location found in the EXIF data of the first photo")
             )
 
     sync_entry_tags(db, entry, parse_tags(entry.body))
@@ -282,11 +282,11 @@ def update_entry(entry_id: int, body: EntryUpdate, db: Session = Depends(get_db)
     if new_journal_id is not None and new_journal_id != entry.journal_id:
         target = db.get(Journal, new_journal_id)
         if target is None:
-            raise HTTPException(status_code=404, detail="Doeldagboek niet gevonden")
+            raise HTTPException(status_code=404, detail="Target journal not found")
         if target.entry_type == EntryType.PHOTO and not entry.photos:
-            raise HTTPException(status_code=422, detail="Dit dagboek vereist minstens één foto per entry")
+            raise HTTPException(status_code=422, detail="This journal requires at least one photo per entry")
         if target.entry_type == EntryType.TEXT_ONLY and entry.photos:
-            raise HTTPException(status_code=422, detail="Dit is een tekst-only dagboek, foto's zijn niet toegestaan")
+            raise HTTPException(status_code=422, detail="This is a text-only journal; photos aren't allowed")
         entry.journal_id = new_journal_id
 
     for field, value in fields.items():
@@ -305,7 +305,7 @@ def set_entry_location(entry_id: int, body: ManualLocationRequest, db: Session =
     if body.location_id is not None:
         location = db.get(Location, body.location_id)
         if location is None:
-            raise HTTPException(status_code=404, detail="Locatie niet gevonden")
+            raise HTTPException(status_code=404, detail="Location not found")
         entry.location = location
     elif body.latitude is not None and body.longitude is not None:
         entry.location = get_or_create_location(db, body.latitude, body.longitude)
@@ -332,11 +332,11 @@ def add_photos(entry_id: int, db: Session = Depends(get_db), photos: list[Upload
     entry = _get_entry_or_404(db, entry_id)
     journal = _get_journal_or_404(db, entry.journal_id)
     if journal.entry_type == EntryType.TEXT_ONLY:
-        raise HTTPException(status_code=422, detail="Dit is een tekst-only dagboek, foto's zijn niet toegestaan")
+        raise HTTPException(status_code=422, detail="This is a text-only journal; photos aren't allowed")
 
     photo_uploads = [p for p in photos if p.filename]
     if not photo_uploads:
-        raise HTTPException(status_code=422, detail="Geen foto's ontvangen")
+        raise HTTPException(status_code=422, detail="No photos received")
 
     next_sort_order = (max((p.sort_order for p in entry.photos), default=-1)) + 1
     for offset, upload in enumerate(photo_uploads):
@@ -352,10 +352,10 @@ def delete_photo(entry_id: int, photo_id: int, db: Session = Depends(get_db)) ->
     journal = _get_journal_or_404(db, entry.journal_id)
     photo = next((p for p in entry.photos if p.id == photo_id), None)
     if photo is None:
-        raise HTTPException(status_code=404, detail="Foto niet gevonden")
+        raise HTTPException(status_code=404, detail="Photo not found")
 
     if journal.entry_type == EntryType.PHOTO and len(entry.photos) <= 1:
-        raise HTTPException(status_code=400, detail="Een foto-dagboek vereist minstens één foto per entry")
+        raise HTTPException(status_code=400, detail="A photo journal requires at least one photo per entry")
 
     _delete_photo_files(photo)
     db.delete(photo)

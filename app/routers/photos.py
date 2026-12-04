@@ -1,4 +1,4 @@
-"""The 'alle foto's' grid — flat, paginated, across every journal/entry. A
+"""The 'all photos' grid — flat, paginated, across every journal/entry. A
 separate endpoint rather than flattening app/routers/entries.py's list
 client-side, since that one caps at 200 entries and this app is explicitly
 meant to hold thousands of imported Day One photos."""
@@ -41,7 +41,7 @@ def list_all_photos(
     if location_id is not None:
         location = db.get(Location, location_id)
         if location is None:
-            raise HTTPException(status_code=404, detail="Locatie niet gevonden")
+            raise HTTPException(status_code=404, detail="Location not found")
         canonical = resolve_location(location)
         alias_ids = location_alias_ids(db, canonical.id)
         stmt = stmt.where(Entry.location_id.in_(alias_ids))

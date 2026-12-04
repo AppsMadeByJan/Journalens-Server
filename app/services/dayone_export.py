@@ -69,7 +69,7 @@ def build_dayone_export(db: Session, journal_id: int | None) -> tuple[bytes, str
                 "uuid": (entry.day_one_uuid or uuid4().hex).upper(),
                 "creationDate": _iso(entry.entry_date),
                 "timeZone": entry.timezone,
-                "text": f"{entry.title}\n\n{entry.body}" if entry.body else entry.title,
+                "text": "\n\n".join(part for part in (entry.title, entry.body) if part),
                 "starred": entry.starred,
                 "isPinned": entry.is_pinned,
                 "isAllDay": entry.is_all_day,
@@ -125,7 +125,7 @@ def build_dayone_export(db: Session, journal_id: int | None) -> tuple[bytes, str
             json.dumps({"metadata": {"version": "1.0"}, "entries": entry_dicts}, indent=2, ensure_ascii=False),
         )
 
-    scope = _slug(journal.name) if journal is not None else "alle-dagboeken"
+    scope = _slug(journal.name) if journal is not None else "all-journals"
     return buf.getvalue(), f"journalens-export-{scope}.zip"
 
 
@@ -168,6 +168,6 @@ def build_plain_json_export(db: Session, journal_id: int | None) -> tuple[bytes,
             }
         )
 
-    scope = _slug(journal.name) if journal is not None else "alle-dagboeken"
+    scope = _slug(journal.name) if journal is not None else "all-journals"
     payload = json.dumps({"entries": entry_dicts}, indent=2, ensure_ascii=False).encode("utf-8")
     return payload, f"journalens-export-{scope}.json"

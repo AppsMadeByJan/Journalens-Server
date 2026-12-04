@@ -227,7 +227,7 @@ class TagOut(BaseModel):
 
 
 class PhotoGridItem(BaseModel):
-    """One tile in the 'alle foto's' grid — no entry details, just enough for
+    """One tile in the 'all photos' grid — no entry details, just enough for
     the thumbnail + date overlay."""
 
     id: int
@@ -248,11 +248,12 @@ class MissingPhotoInfo(BaseModel):
 
 
 class ImportWarning(BaseModel):
-    type: str  # "missing_photos" | "failed"
+    type: str  # "missing_photos" | "skipped_media" | "failed"
     entry_id: int | None = None
     entry_title: str | None = None
     missing_photo_count: int | None = None
     missing_photos: list[MissingPhotoInfo] | None = None
+    skipped_media_count: int | None = None
     error: str | None = None
 
 

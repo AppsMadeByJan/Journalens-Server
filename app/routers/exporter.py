@@ -18,7 +18,7 @@ def export_dayone(journal_id: int | None = None, db: Session = Depends(get_db)) 
     try:
         content, filename = build_dayone_export(db, journal_id)
     except ValueError:
-        raise HTTPException(status_code=404, detail="Dagboek niet gevonden")
+        raise HTTPException(status_code=404, detail="Journal not found")
     return Response(
         content=content,
         media_type="application/zip",
@@ -33,7 +33,7 @@ def export_json(journal_id: int | None = None, db: Session = Depends(get_db)) ->
     try:
         content, filename = build_plain_json_export(db, journal_id)
     except ValueError:
-        raise HTTPException(status_code=404, detail="Dagboek niet gevonden")
+        raise HTTPException(status_code=404, detail="Journal not found")
     return Response(
         content=content,
         media_type="application/json",

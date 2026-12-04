@@ -26,7 +26,7 @@ def start_dayone_import(
     session_factory: sessionmaker = Depends(get_session_factory),
 ) -> ImportJob:
     if db.get(Journal, journal_id) is None:
-        raise HTTPException(status_code=404, detail="Dagboek niet gevonden")
+        raise HTTPException(status_code=404, detail="Journal not found")
 
     settings = get_settings()
     settings.import_staging_dir.mkdir(parents=True, exist_ok=True)
@@ -59,7 +59,7 @@ def start_dayone_json_import(
     than through the app. Sidesteps any reverse-proxy body-size limit on a
     multi-GB photo library."""
     if db.get(Journal, journal_id) is None:
-        raise HTTPException(status_code=404, detail="Dagboek niet gevonden")
+        raise HTTPException(status_code=404, detail="Journal not found")
 
     settings = get_settings()
     settings.import_staging_dir.mkdir(parents=True, exist_ok=True)
@@ -92,5 +92,5 @@ def list_import_ids(db: Session = Depends(get_db)) -> list[str]:
 def get_import_job(job_id: str, db: Session = Depends(get_db)) -> ImportJob:
     job = db.get(ImportJob, job_id)
     if job is None:
-        raise HTTPException(status_code=404, detail="Import-taak niet gevonden")
+        raise HTTPException(status_code=404, detail="Import job not found")
     return job

@@ -67,7 +67,7 @@ class User(Base):
 
 
 class Journal(Base):
-    """A 'dagboek': Dagboek (foto's), Recepten, Gedachten, ... each with its own
+    """A journal: photo diary, recipes, thoughts, ... each with its own
     accent color, description and entry_type driving which form the frontend shows."""
 
     __tablename__ = "journals"
@@ -80,7 +80,7 @@ class Journal(Base):
     entry_type: Mapped[EntryType] = mapped_column(Enum(EntryType), default=EntryType.PHOTO, nullable=False)
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
     # A journal like "Gedachten" or an old test journal you don't want
-    # surfacing memories from — opt its entries out of "op deze dag"
+    # surfacing memories from — opt its entries out of "On This Day"
     # without hiding the journal itself.
     excluded_from_on_this_day: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_now)
@@ -107,10 +107,10 @@ class Location(Base):
     country_code: Mapped[str | None] = mapped_column(String(2), nullable=True)  # ISO 3166-1 alpha-2, for flag rendering
     raw_geocode: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
-    # User-given friendly name, e.g. "Thuis" — shown instead of display_name when set.
+    # User-given friendly name, e.g. "Home" — shown instead of display_name when set.
     custom_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
 
-    # Opt a place out of the "Vandaag" top-locations widget (e.g. "Thuis" would
+    # Opt a place out of the "Today" top-locations widget (e.g. "Home" would
     # otherwise dominate it) without hiding it from the entry itself.
     excluded_from_stats: Mapped[bool] = mapped_column(Boolean, default=False)
 

@@ -2,6 +2,7 @@
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.responses import PlainTextResponse
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
@@ -51,6 +52,11 @@ app.include_router(exporter_router.router)
 app.include_router(settings_admin_router.router)
 app.include_router(media_router.router)
 app.include_router(photos_router.router)
+
+
+@app.get("/", response_class=PlainTextResponse, include_in_schema=False)
+def root() -> str:
+    return "Journalens Server is running. There is no web interface: connect with the Journalens app.\n"
 
 
 @app.get("/health")

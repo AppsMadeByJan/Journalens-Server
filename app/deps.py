@@ -19,7 +19,7 @@ def get_current_user(
     session_cookie: str | None = Cookie(default=None, alias=_settings.jwt_cookie_name),
 ) -> User:
     token = session_cookie
-    raise_unauthenticated = HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Niet ingelogd")
+    raise_unauthenticated = HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not logged in")
 
     if token is None:
         raise raise_unauthenticated

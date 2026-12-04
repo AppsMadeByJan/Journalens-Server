@@ -1,4 +1,4 @@
-"""'Vandaag'-widgets and "Op deze dag" — most of this is a thin wrapper
+"""'Today'-widgets and "On This Day" — most of this is a thin wrapper
 around the pure functions in app/periods.py, see that module for the actual
 date logic and tests/test_periods.py for its test coverage. The
 location-based widgets (top-locations, countries) live here instead because
@@ -42,7 +42,7 @@ def _local_date(dt: datetime, tz: ZoneInfo) -> date:
 
 @router.get("/summary", response_model=StatsSummary)
 def summary(db: Session = Depends(get_db)) -> StatsSummary:
-    """Total entry count across every journal — the 3rd Vandaag stat card
+    """Total entry count across every journal — the 3rd Today stat card
     (iPad/desktop only, there's no room for it on iPhone)."""
     total = db.scalar(select(func.count()).select_from(Entry)) or 0
     starred = db.scalar(select(func.count()).select_from(Entry).where(Entry.starred.is_(True))) or 0
@@ -64,7 +64,7 @@ def streaks(db: Session = Depends(get_db)) -> StreakStats:
 def on_this_day(
     on_date: date | None = Query(default=None, alias="date"), db: Session = Depends(get_db)
 ) -> list[OnThisDayEntry]:
-    """Defaults to real today, but Vandaag's date navigation can ask "on this
+    """Defaults to real today, but Today's date navigation can ask "on this
     day" relative to whichever date the user is currently browsing instead.
     Skips entries in a journal flagged excluded_from_on_this_day (a "Gedachten"
     journal you don't want memories surfaced from, say)."""
@@ -112,7 +112,7 @@ def heatmap(days: int = Query(default=365, ge=1, le=1825), db: Session = Depends
 def top_locations(limit: int = Query(default=3, ge=1, le=20), db: Session = Depends(get_db)) -> list[TopLocation]:
     """Most-visited places, counted by canonical location (merged aliases
     count together) and skipping any location the settings page flagged
-    excluded_from_stats (e.g. "Thuis", which would otherwise dominate)."""
+    excluded_from_stats (e.g. "Home", which would otherwise dominate)."""
     stmt = select(Entry).options(selectinload(Entry.location).selectinload(Location.merged_into))
     entries = db.scalars(stmt).unique().all()
 

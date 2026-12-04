@@ -36,9 +36,9 @@ def test_split_title_body_strips_moment_marker_before_splitting():
     assert body == "Door het bos..."
 
 
-def test_split_title_body_empty_text_gets_placeholder_title():
+def test_split_title_body_empty_text_has_no_title():
     title, body = split_title_body("")
-    assert title == "Naamloos"
+    assert title == ""
     assert body == ""
 
 
@@ -500,3 +500,12 @@ def test_start_dayone_json_import_unknown_journal_404(authed_client):
     assert r.status_code == 404
 
 
+
+
+def test_import_entry_counts_skipped_audio_and_video(db_session, text_journal):
+    entry_json = _entry_json(audios=[{"identifier": "a"}], videos=[{"identifier": "v"}])
+
+    result = import_entry(db_session, text_journal.id, entry_json, _make_zip([]))
+
+    assert result.created
+    assert result.skipped_media == 2

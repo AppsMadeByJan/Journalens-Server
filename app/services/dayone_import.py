@@ -112,9 +112,9 @@ def split_title_body(raw_text: str) -> tuple[str, str]:
     fields directly instead (see app/routers/entries.py)."""
     cleaned = unescape_dayone_markdown(strip_dayone_moment_markers(raw_text)).strip("\n")
     if not cleaned.strip():
-        return "Naamloos", ""
+        return "", ""
     first_line, _, rest = cleaned.partition("\n")
-    title = first_line.strip() or "Naamloos"
+    title = first_line.strip()
     return title, rest.lstrip("\n")
 
 
@@ -222,6 +222,8 @@ class EntryImportResult:
     # One dict per photo the JSON referenced but that wasn't found under
     # photos/<md5>.<ext> — the entry still imports, just without that photo.
     missing_photos: list[dict] = field(default_factory=list)
+    # Audio and video attachments are not imported.
+    skipped_media: int = 0
 
 
 def import_entry(db: Session, journal_id: int, entry_json: dict, zf: PhotoSource) -> EntryImportResult:
@@ -284,7 +286,13 @@ def import_entry(db: Session, journal_id: int, entry_json: dict, zf: PhotoSource
 
     db.add(entry)
     db.commit()
-    return EntryImportResult(created=True, entry_id=entry.id, title=entry.title, missing_photos=missing_photos)
+    return EntryImportResult(
+        created=True,
+        entry_id=entry.id,
+        title=entry.title,
+        missing_photos=missing_photos,
+        skipped_media=len(entry_json.get("audios") or []) + len(entry_json.get("videos") or []),
+    )
 
 
 def _process_entries(db: Session, job: ImportJob, entries: list[dict], photo_source: PhotoSource) -> None:
@@ -322,6 +330,15 @@ def _process_entries(db: Session, job: ImportJob, entries: list[dict], photo_sou
                         "missing_photos": result.missing_photos,
                     }
                 )
+            if result.skipped_media:
+                warnings.append(
+                    {
+                        "type": "skipped_media",
+                        "entry_id": result.entry_id,
+                        "entry_title": result.title,
+                        "skipped_media_count": result.skipped_media,
+                    }
+                )
         job.processed_entries += 1
         job.warnings = warnings
         db.add(job)
@@ -347,7 +364,7 @@ def run_import_job(job_id: str, zip_path: Path, session_factory: sessionmaker) -
             with zipfile.ZipFile(zip_path) as zf:
                 json_name = next((n for n in zf.namelist() if n.endswith(".json") and "/" not in n), None)
                 if json_name is None:
-                    raise ValueError("Geen Journal-JSON gevonden in de zip (verwacht een .json-bestand in de root)")
+                    raise ValueError("No journal JSON found in the zip (expected a .json file in the root)")
 
                 entries = json.loads(zf.read(json_name)).get("entries", [])
                 _process_entries(db, job, entries, zf)

@@ -14,7 +14,7 @@ from app.models import Location
 from app.services.geocoding import reverse_geocode
 
 # ~0.0005 degrees is roughly 50m at these latitudes — close enough to be
-# "the same spot" (repeat visits to Thuis, say) without swallowing genuinely
+# "the same spot" (repeat visits to Home, say) without swallowing genuinely
 # distinct nearby addresses that the user might want to see as separate.
 NEARBY_THRESHOLD_DEG = 0.0005
 
@@ -87,14 +87,14 @@ def location_alias_ids(db: Session, canonical_id: int) -> set[int]:
 
 def merge_locations(db: Session, source: Location, target: Location) -> None:
     if source.id == target.id:
-        raise ValueError("Kan een locatie niet met zichzelf samenvoegen")
+        raise ValueError("A location can't be merged with itself")
     # walk target's own chain to make sure we're not about to create a cycle
     cursor = target
     seen = {target.id}
     while cursor.merged_into is not None:
         cursor = cursor.merged_into
         if cursor.id in seen or cursor.id == source.id:
-            raise ValueError("Deze samenvoeging zou een cirkel opleveren")
+            raise ValueError("This merge would create a loop")
         seen.add(cursor.id)
     source.merged_into_id = target.id
     db.add(source)

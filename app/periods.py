@@ -6,7 +6,7 @@ Pure, dependency-free date logic: no DB, no FastAPI. Two things live here:
    it doesn't exist in non-leap years, so we need an explicit rule for it.
 
 2. Streak calculation — current + longest run of consecutive calendar days
-   that have at least one entry, for the "Meer" streak widget.
+   that have at least one entry, for the "More" streak widget.
 
 Keeping these as small, pure functions (dates/sets in, dataclasses out) is what
 makes them easy to unit test without touching the database — see
@@ -31,7 +31,7 @@ def period_key(d: date) -> str:
     return d.isoformat()
 
 
-# --- "Op deze dag" ---------------------------------------------------------
+# --- "On This Day" ---------------------------------------------------------
 
 
 def anchor_date_for_year(today: date, year: int) -> date:
@@ -64,8 +64,8 @@ def years_ago(today: date, candidate: date) -> int:
 
 def filter_on_this_day(today: date, candidates: Iterable[date]) -> list[date]:
     """Convenience: keep only the dates that are an "on this day" match, sorted
-    most-recent-year first (matches how the UI wants to list "1 jaar geleden"
-    before "3 jaar geleden")."""
+    most-recent-year first (matches how the UI wants to list "1 year ago"
+    before "3 years ago")."""
     matches = [c for c in candidates if matches_on_this_day(today, c)]
     return sorted(matches, key=lambda d: d.year, reverse=True)
 

@@ -49,7 +49,7 @@ def _label_from_properties(props: dict) -> str:
     if not parts and country:
         parts.append(country)
 
-    return ", ".join(parts) if parts else "Onbekende locatie"
+    return ", ".join(parts) if parts else "Unknown location"
 
 
 def _feature_to_result(feature: dict) -> GeocodeResult:

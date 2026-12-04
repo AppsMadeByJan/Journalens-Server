@@ -54,7 +54,7 @@ def _set_session_cookie(response: Response, user: User) -> None:
 def login(request: Request, response: Response, body: LoginRequest, db: Session = Depends(get_db)) -> User:
     user = db.scalar(select(User).where(User.username == body.username))
     if user is None or not verify_password(body.password, user.password_hash):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Onjuiste gebruikersnaam of wachtwoord")
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Incorrect username or password")
     _set_session_cookie(response, user)
     return user
 
@@ -79,7 +79,7 @@ def change_password(
     db: Session = Depends(get_db),
 ) -> dict:
     if not verify_password(body.current_password, current_user.password_hash):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Huidig wachtwoord klopt niet")
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="The current password is incorrect")
     current_user.password_hash = hash_password(body.new_password)
     db.add(current_user)
     db.commit()
@@ -95,7 +95,7 @@ async def upload_avatar(
     try:
         avatar_path = store_avatar(current_user.id, await file.read())
     except UnidentifiedImageError:
-        raise HTTPException(status_code=422, detail="Kon dit bestand niet als afbeelding lezen") from None
+        raise HTTPException(status_code=422, detail="Couldn't read this file as an image") from None
     current_user.avatar_path = avatar_path
     db.add(current_user)
     db.commit()
