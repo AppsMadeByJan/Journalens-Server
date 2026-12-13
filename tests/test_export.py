@@ -125,6 +125,12 @@ def test_export_dayone_round_trips_through_the_importer(
     zip_path = tmp_path / "roundtrip.zip"
     zip_path.write_bytes(r.content)
 
+    # Exporting gives the entry a lasting id, so importing it on top of itself
+    # is skipped. Remove it first, as when restoring on another server.
+    db_session.expire_all()
+    db_session.delete(db_session.query(Entry).one())
+    db_session.commit()
+
     job = ImportJob(journal_id=text_journal.id, source_filename="roundtrip.zip", status="pending")
     db_session.add(job)
     db_session.commit()

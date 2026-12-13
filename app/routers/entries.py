@@ -53,8 +53,12 @@ def _get_journal_or_404(db: Session, journal_id: int) -> Journal:
 
 
 def _delete_photo_files(photo: Photo) -> None:
+    _delete_files((photo.storage_path, photo.web_path, photo.thumbnail_path))
+
+
+def _delete_files(rel_paths: tuple[str, str, str]) -> None:
     settings = get_settings()
-    for rel_path in (photo.storage_path, photo.web_path, photo.thumbnail_path):
+    for rel_path in rel_paths:
         if not rel_path:
             continue
         path = settings.media_dir / rel_path
@@ -172,6 +176,11 @@ def create_entry(
     # over what the photos say.
     import_id: str | None = Form(default=None),
     location_name: str | None = Form(default=None),
+    country: str | None = Form(default=None),
+    country_code: str | None = Form(default=None),
+    # Used when the app moves journals to this server: an entry that is
+    # already here with the same `import_id` is replaced instead of refused.
+    replace_existing: bool = Form(default=False),
     photos: list[UploadFile] = File(default=[]),
 ) -> EntryCreateResponse:
     settings = get_settings()
@@ -186,8 +195,11 @@ def create_entry(
     if not import_id and journal.entry_type == EntryType.TEXT_ONLY and photo_uploads:
         raise HTTPException(status_code=422, detail="This is a text-only journal; photos aren't allowed")
 
-    if import_id and db.scalar(select(Entry.id).where(Entry.day_one_uuid == import_id)) is not None:
-        raise HTTPException(status_code=409, detail="This entry has already been imported")
+    replaced = None
+    if import_id:
+        replaced = db.scalar(select(Entry).where(func.lower(Entry.day_one_uuid) == import_id.lower()))
+        if replaced is not None and not replace_existing:
+            raise HTTPException(status_code=409, detail="This entry has already been imported")
 
     entry = Entry(
         journal_id=journal.id,
@@ -207,10 +219,20 @@ def create_entry(
         entry.location_was_manual = True
     elif latitude is not None and longitude is not None:
         if location_name:
-            entry.location = get_or_create_named_location(db, latitude, longitude, location_name)
+            entry.location = get_or_create_named_location(
+                db, latitude, longitude, location_name, country=country, country_code=country_code
+            )
         else:
             entry.location = get_or_create_location(db, latitude, longitude)
         entry.location_was_manual = True
+
+    # The old entry goes in the same transaction as the new one arrives, so a
+    # failure leaves it in place. (Looking up a location above commits.)
+    old_files = []
+    if replaced is not None:
+        old_files = [(p.storage_path, p.web_path, p.thumbnail_path) for p in replaced.photos]
+        db.delete(replaced)
+        db.flush()
 
     db.add(entry)
     db.flush()  # assign entry.id without committing yet
@@ -242,6 +264,8 @@ def create_entry(
 
     db.add(entry)
     db.commit()
+    for paths in old_files:
+        _delete_files(paths)
     db.refresh(entry)
     entry = _get_entry_or_404(db, entry.id)  # reload with relationships eagerly loaded
     return EntryCreateResponse(entry=entry, warnings=warnings)

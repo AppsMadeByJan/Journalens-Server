@@ -65,15 +65,28 @@ def build_dayone_export(db: Session, journal_id: int | None) -> tuple[bytes, str
         written_md5s: set[str] = set()
 
         for entry in entries:
+            # Kept, so that every export of this entry carries the same id and
+            # moving it back and forth never creates a second copy.
+            if not entry.day_one_uuid:
+                entry.day_one_uuid = uuid4().hex.upper()
             entry_dict: dict = {
-                "uuid": (entry.day_one_uuid or uuid4().hex).upper(),
+                "uuid": entry.day_one_uuid,
                 "creationDate": _iso(entry.entry_date),
                 "timeZone": entry.timezone,
                 "text": "\n\n".join(part for part in (entry.title, entry.body) if part),
                 "starred": entry.starred,
                 "isPinned": entry.is_pinned,
                 "isAllDay": entry.is_all_day,
+                # Ignored by Day One; lets the Journalens app keep title and
+                # body exactly as they were.
+                "journalensTitle": entry.title,
+                "journalensBody": entry.body,
             }
+            if entry.weather_icon is not None:
+                entry_dict["weather"] = {
+                    "weatherCode": entry.weather_icon,
+                    "temperatureCelsius": entry.weather_temperature,
+                }
             if entry.duration_seconds is not None:
                 entry_dict["duration"] = entry.duration_seconds
 
@@ -126,6 +139,7 @@ def build_dayone_export(db: Session, journal_id: int | None) -> tuple[bytes, str
         )
 
     scope = _slug(journal.name) if journal is not None else "all-journals"
+    db.commit()
     return buf.getvalue(), f"journalens-export-{scope}.zip"
 
 

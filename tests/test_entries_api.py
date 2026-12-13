@@ -1,3 +1,6 @@
+import io
+import json
+import zipfile
 from datetime import datetime, timezone
 
 import httpx
@@ -466,3 +469,38 @@ def test_import_may_mix_photos_and_text_in_one_journal(authed_client, text_journ
 
     assert with_photo.status_code == 201
     assert without_photo.status_code == 201
+
+
+def test_import_id_replaces_an_entry_when_asked(authed_client, photo_journal):
+    def post(title, **extra):
+        return authed_client.post(
+            "/api/entries",
+            data={"journal_id": photo_journal.id, "title": title, "import_id": "jl:1", **extra},
+            files=[("photos", ("a.jpg", make_jpeg_bytes(), "image/jpeg"))],
+        )
+
+    first = post("Old")
+    assert first.status_code == 201
+    assert post("Again").status_code == 409
+
+    replaced = post("New", replace_existing="true")
+    assert replaced.status_code == 201
+
+    entries = authed_client.get("/api/entries").json()
+    assert [e["title"] for e in entries] == ["New"]
+    assert len(entries[0]["photos"]) == 1
+    assert authed_client.get("/api/media/" + entries[0]["photos"][0]["web_path"]).status_code == 200
+
+
+def test_export_gives_the_same_id_every_time(authed_client, text_journal):
+    authed_client.post("/api/entries", data={"journal_id": text_journal.id, "title": "Once"})
+
+    def exported():
+        response = authed_client.get("/api/export/dayone", params={"journal_id": text_journal.id})
+        with zipfile.ZipFile(io.BytesIO(response.content)) as zf:
+            return json.loads(zf.read("Export.json"))["entries"][0]
+
+    first, second = exported(), exported()
+    assert first["uuid"] == second["uuid"]
+    assert first["journalensTitle"] == "Once"
+    assert authed_client.get("/api/import/ids").json() == [first["uuid"]]

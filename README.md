@@ -19,10 +19,10 @@ docker compose up -d
 ## Connect the app
 
 1. In Journalens, open **Settings**.
-2. Tap the version number at the bottom seven times; the server settings appear.
-3. Enter the address of your server and log in.
+2. Tap **Own Server**.
+3. Enter the address of your server and tap **Connect**.
 
-Journals already in iCloud are not copied to the server.
+The app then asks whether to move your iCloud journals to the server. After a successful move you choose whether to remove the copy in iCloud. Disconnecting works the same way in the other direction. Keep the server up to date (`docker compose pull`) before moving.
 
 ### HTTPS or HTTP
 

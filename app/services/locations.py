@@ -49,13 +49,22 @@ def get_or_create_location(db: Session, latitude: float, longitude: float) -> Lo
     return location
 
 
-def get_or_create_named_location(db: Session, latitude: float, longitude: float, name: str) -> Location:
+def get_or_create_named_location(
+    db: Session,
+    latitude: float,
+    longitude: float,
+    name: str,
+    country: str | None = None,
+    country_code: str | None = None,
+) -> Location:
     """For imports: the other app already named the place, so Photon isn't asked."""
     existing = find_nearby_location(db, latitude, longitude)
     if existing is not None:
         return existing
 
-    location = Location(latitude=latitude, longitude=longitude, display_name=name)
+    location = Location(
+        latitude=latitude, longitude=longitude, display_name=name, country=country, country_code=country_code
+    )
     db.add(location)
     db.commit()
     db.refresh(location)
