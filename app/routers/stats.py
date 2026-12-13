@@ -91,7 +91,7 @@ def heatmap(days: int = Query(default=365, ge=1, le=1825), db: Session = Depends
     """GitHub-style writing-activity heatmap, last `days` days ending today.
 
     Only returns days that actually have at least one entry — sparse on
-    purpose, the frontend fills in the (usually many) zero-entry days itself
+    purpose, the app fills in the (usually many) zero-entry days itself
     rather than us shipping a mostly-zero JSON array over the wire.
     """
     tz = ZoneInfo(get_settings().default_timezone)

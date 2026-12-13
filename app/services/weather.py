@@ -18,7 +18,7 @@ import httpx
 ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"
 
 # WMO weather codes (the set Open-Meteo's `weathercode` uses) collapsed onto
-# the 8 icons in /import-icons: clear, partly-cloudy, cloud, fog, drizzle,
+# 8 icon names: clear, partly-cloudy, cloud, fog, drizzle,
 # rain, snow, thunderstorm.
 _CODE_TO_ICON: dict[int, str] = {
     0: "clear",

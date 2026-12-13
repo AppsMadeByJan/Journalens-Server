@@ -29,23 +29,6 @@ def _mock_reverse_geocode(respx_mock, *, display_name: str, locality: str, count
     )
 
 
-def test_photo_journal_requires_at_least_one_photo(authed_client, photo_journal):
-    r = authed_client.post(
-        "/api/entries",
-        data={"journal_id": str(photo_journal.id), "title": "Zonder foto", "body": ""},
-    )
-    assert r.status_code == 422
-
-
-def test_text_only_journal_rejects_photos(authed_client, text_journal):
-    r = authed_client.post(
-        "/api/entries",
-        data={"journal_id": str(text_journal.id), "title": "Met foto?", "body": ""},
-        files=[("photos", ("x.jpg", make_jpeg_bytes(), "image/jpeg"))],
-    )
-    assert r.status_code == 422
-
-
 def test_text_only_entry_created_without_photos(authed_client, text_journal):
     r = authed_client.post(
         "/api/entries",
@@ -58,13 +41,13 @@ def test_text_only_entry_created_without_photos(authed_client, text_journal):
     assert body["warnings"] == []
 
 
-def test_photo_entry_date_and_location_overwritten_by_first_photo_exif(authed_client, photo_journal, respx_mock):
+def test_photo_entry_takes_date_and_location_from_first_photo(authed_client, photo_journal, respx_mock):
     _mock_reverse_geocode(respx_mock, display_name="Voorbeeldmuseum", locality="Utrecht", country="Nederland")
     photo = make_jpeg_bytes(date="2024:05:01 12:00:00", lat=52.09069442749023, lon=5.121310234069824)
 
     r = authed_client.post(
         "/api/entries",
-        data={"journal_id": str(photo_journal.id), "title": "Uitje", "body": "Door het bos...", "entry_date": "2020-01-01T00:00:00Z"},
+        data={"journal_id": str(photo_journal.id), "title": "Uitje", "body": "Door het bos..."},
         files=[("photos", ("IMG_0001.jpeg", photo, "image/jpeg"))],
     )
     assert r.status_code == 201
@@ -255,9 +238,9 @@ def test_update_entry_title_and_body(authed_client, text_journal):
 
 
 def test_update_entry_moves_to_another_text_journal(authed_client, text_journal, db_session):
-    from app.models import EntryType, Journal
+    from app.models import Journal
 
-    other = Journal(name="Dromen", entry_type=EntryType.TEXT_ONLY, color="#5AC8FA")
+    other = Journal(name="Dromen", color="#5AC8FA")
     db_session.add(other)
     db_session.commit()
     db_session.refresh(other)
@@ -269,16 +252,6 @@ def test_update_entry_moves_to_another_text_journal(authed_client, text_journal,
     r = authed_client.patch(f"/api/entries/{created['id']}", json={"journal_id": other.id})
     assert r.status_code == 200
     assert r.json()["journal_id"] == other.id
-
-
-def test_update_entry_rejects_move_to_incompatible_journal(authed_client, text_journal, photo_journal):
-    created = authed_client.post(
-        "/api/entries", data={"journal_id": str(text_journal.id), "title": "Tekst", "body": ""}
-    ).json()["entry"]
-
-    # text-only entry (no photos) can't move into a photo journal
-    r = authed_client.patch(f"/api/entries/{created['id']}", json={"journal_id": photo_journal.id})
-    assert r.status_code == 422
 
 
 def test_update_entry_move_to_unknown_journal_404(authed_client, text_journal):
@@ -341,18 +314,6 @@ def test_add_photos_does_not_change_entry_date(authed_client, photo_journal):
     assert updated["photos"][1]["sort_order"] == 1
 
 
-def test_cannot_delete_last_photo_of_photo_journal_entry(authed_client, photo_journal):
-    created = authed_client.post(
-        "/api/entries",
-        data={"journal_id": str(photo_journal.id), "title": "Enige foto", "body": ""},
-        files=[("photos", ("a.jpg", make_jpeg_bytes(), "image/jpeg"))],
-    ).json()["entry"]
-    photo_id = created["photos"][0]["id"]
-
-    r = authed_client.delete(f"/api/entries/{created['id']}/photos/{photo_id}")
-    assert r.status_code == 400
-
-
 def test_deleting_one_of_several_photos_succeeds(authed_client, photo_journal):
     created = authed_client.post(
         "/api/entries",
@@ -412,8 +373,8 @@ def test_list_entries_multiple_tags_are_anded(authed_client, text_journal):
 
 
 def test_list_entries_multiple_journal_ids_are_ored(authed_client, text_journal, db_session):
-    from app.models import EntryType, Journal
-    other = Journal(name="Tweede", entry_type=EntryType.TEXT_ONLY, color="#5AC8FA")
+    from app.models import Journal
+    other = Journal(name="Tweede", color="#5AC8FA")
     db_session.add(other); db_session.commit(); db_session.refresh(other)
 
     a = authed_client.post("/api/entries", data={"journal_id": str(text_journal.id), "title": "A", "body": ""}).json()["entry"]
@@ -498,9 +459,39 @@ def test_export_gives_the_same_id_every_time(authed_client, text_journal):
     def exported():
         response = authed_client.get("/api/export/dayone", params={"journal_id": text_journal.id})
         with zipfile.ZipFile(io.BytesIO(response.content)) as zf:
-            return json.loads(zf.read("Export.json"))["entries"][0]
+            return json.loads(zf.read("Gedachten.json"))["entries"][0]
 
     first, second = exported(), exported()
     assert first["uuid"] == second["uuid"]
     assert first["journalensTitle"] == "Once"
     assert authed_client.get("/api/import/ids").json() == [first["uuid"]]
+
+
+def test_chosen_date_and_place_win_over_the_photo(authed_client, photo_journal, respx_mock):
+    _mock_reverse_geocode(respx_mock, display_name="Home", locality="Utrecht", country="Nederland")
+    r = authed_client.post(
+        "/api/entries",
+        data={"journal_id": str(photo_journal.id), "title": "Later", "entry_date": "2020-01-01T00:00:00Z",
+              "latitude": "51.5", "longitude": "4.5"},
+        files=[("photos", ("x.jpg", make_jpeg_bytes(date="2024:05:01 12:00:00", lat=52.09, lon=5.12), "image/jpeg"))],
+    )
+    assert r.status_code == 201
+    entry = r.json()["entry"]
+    assert entry["entry_date"].startswith("2020-01-01")
+    assert entry["location"]["latitude"] == 51.5
+
+
+def test_every_journal_takes_entries_with_and_without_photos(authed_client, text_journal):
+    plain = authed_client.post("/api/entries", data={"journal_id": str(text_journal.id), "title": "Words"})
+    assert plain.status_code == 201
+
+    entry_id = plain.json()["entry"]["id"]
+    with_photo = authed_client.post(
+        f"/api/entries/{entry_id}/photos", files=[("photos", ("x.jpg", make_jpeg_bytes(), "image/jpeg"))]
+    )
+    assert with_photo.status_code == 200
+
+    photo_id = with_photo.json()["photos"][0]["id"]
+    removed = authed_client.delete(f"/api/entries/{entry_id}/photos/{photo_id}")
+    assert removed.status_code == 200
+    assert removed.json()["photos"] == []

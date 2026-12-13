@@ -17,7 +17,6 @@ def _to_out(db: Session, journal: Journal) -> JournalOut:
         description=journal.description,
         color=journal.color,
         icon=journal.icon,
-        entry_type=journal.entry_type,
         sort_order=journal.sort_order,
         excluded_from_on_this_day=journal.excluded_from_on_this_day,
         entry_count=count,

@@ -55,17 +55,6 @@ class Settings(BaseSettings):
     def avatars_dir(self) -> Path:
         return self.media_dir / "avatars"
 
-    @property
-    def import_staging_dir(self) -> Path:
-        return self.data_dir / "import-staging"
-
-    @property
-    def import_data_dir(self) -> Path:
-        """JSON-only import: the user puts a Day One export's `photos/` folder
-        here beforehand, so a library of many GB never goes over HTTP. See
-        DirectoryPhotoSource in app/services/dayone_import.py."""
-        return self.data_dir / "import-data"
-
     # --- geocoding: a Photon server, public or your own. Empty = no place names. ---
     photon_url: str = ""
 

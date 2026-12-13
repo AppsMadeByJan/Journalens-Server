@@ -1,6 +1,6 @@
 """Pydantic request/response schemas, grouped by router. Grows alongside the
 API — see app/routers/ for what's wired up so far."""
-# Aliased: a `date: date` field annotation below (matching the frontend's
+# Aliased: a `date: date` field annotation below (matching the app's
 # `date` JSON key) shadows this import in a way pyflakes mis-flags as unused —
 # the alias sidesteps that false positive rather than leaving it undiagnosed.
 from datetime import date as _date
@@ -8,7 +8,6 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field, field_validator
 
-from app.models import EntryType
 
 
 # --- auth ---------------------------------------------------------------
@@ -40,7 +39,6 @@ class JournalCreate(BaseModel):
     description: str | None = None
     color: str = Field(default="#007AFF", pattern=r"^#[0-9A-Fa-f]{6}$")
     icon: str | None = None
-    entry_type: EntryType = EntryType.PHOTO
     sort_order: int = 0
 
 
@@ -49,7 +47,6 @@ class JournalUpdate(BaseModel):
     description: str | None = None
     color: str | None = Field(default=None, pattern=r"^#[0-9A-Fa-f]{6}$")
     icon: str | None = None
-    entry_type: EntryType | None = None
     sort_order: int | None = None
     excluded_from_on_this_day: bool | None = None
 
@@ -60,7 +57,6 @@ class JournalOut(BaseModel):
     description: str | None
     color: str
     icon: str | None
-    entry_type: EntryType
     sort_order: int
     excluded_from_on_this_day: bool
     entry_count: int = 0
@@ -171,8 +167,7 @@ class EntryUpdate(BaseModel):
     timezone: str | None = None
     starred: bool | None = None
     is_pinned: bool | None = None
-    # Move the entry to another journal. Rejected if the target journal's
-    # entry_type is incompatible with the entry's current photos.
+    # Move the entry to another journal.
     journal_id: int | None = None
 
 
@@ -238,60 +233,10 @@ class PhotoGridItem(BaseModel):
     model_config = {"from_attributes": True}
 
 
-# --- Day One import -----------------------------------------------------------
-
-
-class MissingPhotoInfo(BaseModel):
-    md5: str | None = None
-    filename: str | None = None
-    type: str | None = None  # the expected extension: photos/<md5>.<type>
-
-
-class ImportWarning(BaseModel):
-    type: str  # "missing_photos" | "skipped_media" | "failed"
-    entry_id: int | None = None
-    entry_title: str | None = None
-    missing_photo_count: int | None = None
-    missing_photos: list[MissingPhotoInfo] | None = None
-    skipped_media_count: int | None = None
-    error: str | None = None
-
-
-class ImportJobOut(BaseModel):
-    id: str
-    journal_id: int
-    source_filename: str
-    status: str
-    total_entries: int
-    processed_entries: int
-    failed_entries: int
-    error_message: str | None
-    warnings: list[ImportWarning] | None
-
-    model_config = {"from_attributes": True}
-
 
 class ResetDatabaseRequest(BaseModel):
     confirm: bool = False
 
 
-class FixImportedDataResult(BaseModel):
-    fixed_entries: int
-    fixed_locations: int
-
-
 class BackfillWeatherResult(BaseModel):
-    queued: int
-
-
-class FixPhotoTimezoneRequest(BaseModel):
-    confirm: bool = False
-
-
-class FixPhotoTimezoneResult(BaseModel):
-    fixed_photos: int
-    fixed_entries: int
-
-
-class RegenerateThumbnailsResult(BaseModel):
     queued: int

@@ -6,7 +6,7 @@ def test_list_journals_requires_auth(client):
 def test_create_and_list_journal(authed_client):
     r = authed_client.post(
         "/api/journals",
-        json={"name": "Recepten", "description": "Wat ik eet", "color": "#FF9500", "entry_type": "photo"},
+        json={"name": "Recepten", "description": "Wat ik eet", "color": "#FF9500"},
     )
     assert r.status_code == 201
     body = r.json()

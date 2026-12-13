@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.config import get_settings
 from app.deps import get_current_user, get_db
-from app.models import Entry, EntrySource, EntryType, Journal, Location, Photo, Tag, resolve_location
+from app.models import Entry, EntrySource, Journal, Location, Photo, Tag, resolve_location
 from app.schemas import (
     EntryCreateResponse,
     EntryCreateWarning,
@@ -172,8 +172,7 @@ def create_entry(
     location_id: int | None = Form(default=None),
     is_all_day: bool = Form(default=False),
     # Set by the app when it imports from another app: `import_id` keeps a
-    # second run from creating duplicates, and the date and place it sends win
-    # over what the photos say.
+    # second run from creating duplicates.
     import_id: str | None = Form(default=None),
     location_name: str | None = Form(default=None),
     country: str | None = Form(default=None),
@@ -188,12 +187,6 @@ def create_entry(
 
     # actual files only — an empty multipart file field still shows up as an UploadFile
     photo_uploads = [p for p in photos if p.filename]
-
-    # An import takes the entry as it is, like the server's own Day One import.
-    if not import_id and journal.entry_type == EntryType.PHOTO and not photo_uploads:
-        raise HTTPException(status_code=422, detail="This journal requires at least one photo per entry")
-    if not import_id and journal.entry_type == EntryType.TEXT_ONLY and photo_uploads:
-        raise HTTPException(status_code=422, detail="This is a text-only journal; photos aren't allowed")
 
     replaced = None
     if import_id:
@@ -245,20 +238,22 @@ def create_entry(
     db.flush()
     db.refresh(entry)
 
-    if journal.entry_type == EntryType.PHOTO and photo_uploads and not import_id:
+    # What the request leaves out comes from the first photo. An import is taken as it is.
+    if photo_uploads and not import_id:
         first_photo = min(entry.photos, key=lambda p: p.sort_order)
-        if first_photo.taken_at is not None:
-            entry.entry_date = first_photo.taken_at
-        else:
+        if first_photo.taken_at is None:
             warnings.append(EntryCreateWarning(code="missing_date", message="No date found in the EXIF data of the first photo"))
+        elif entry_date is None:
+            entry.entry_date = first_photo.taken_at
 
-        if first_photo.latitude is not None and first_photo.longitude is not None:
-            entry.location = get_or_create_location(db, first_photo.latitude, first_photo.longitude)
-            entry.location_was_manual = False
-        elif entry.location_id is None:
-            warnings.append(
-                EntryCreateWarning(code="missing_location", message="No location found in the EXIF data of the first photo")
-            )
+        if entry.location is None:
+            if first_photo.latitude is not None and first_photo.longitude is not None:
+                entry.location = get_or_create_location(db, first_photo.latitude, first_photo.longitude)
+                entry.location_was_manual = False
+            else:
+                warnings.append(
+                    EntryCreateWarning(code="missing_location", message="No location found in the EXIF data of the first photo")
+                )
 
     sync_entry_tags(db, entry, parse_tags(entry.body))
 
@@ -299,18 +294,11 @@ def update_entry(entry_id: int, body: EntryUpdate, db: Session = Depends(get_db)
     fields = body.model_dump(exclude_unset=True)
 
     # Moving between journals is validated separately from the plain setattr
-    # loop: the target must exist and its entry_type must fit what the entry
-    # already holds (a photo entry can't move into a text-only journal, and
-    # vice versa).
+    # loop: the target must exist.
     new_journal_id = fields.pop("journal_id", None)
     if new_journal_id is not None and new_journal_id != entry.journal_id:
-        target = db.get(Journal, new_journal_id)
-        if target is None:
+        if db.get(Journal, new_journal_id) is None:
             raise HTTPException(status_code=404, detail="Target journal not found")
-        if target.entry_type == EntryType.PHOTO and not entry.photos:
-            raise HTTPException(status_code=422, detail="This journal requires at least one photo per entry")
-        if target.entry_type == EntryType.TEXT_ONLY and entry.photos:
-            raise HTTPException(status_code=422, detail="This is a text-only journal; photos aren't allowed")
         entry.journal_id = new_journal_id
 
     for field, value in fields.items():
@@ -334,7 +322,7 @@ def set_entry_location(entry_id: int, body: ManualLocationRequest, db: Session =
     elif body.latitude is not None and body.longitude is not None:
         entry.location = get_or_create_location(db, body.latitude, body.longitude)
     else:
-        raise HTTPException(status_code=422, detail="Geef ofwel location_id, ofwel latitude+longitude op")
+        raise HTTPException(status_code=422, detail="Send either location_id or latitude and longitude")
     entry.location_was_manual = True
     db.add(entry)
     db.commit()
@@ -355,9 +343,6 @@ def delete_entry(entry_id: int, db: Session = Depends(get_db)) -> None:
 def add_photos(entry_id: int, db: Session = Depends(get_db), photos: list[UploadFile] = File(...)) -> Entry:
     entry = _get_entry_or_404(db, entry_id)
     journal = _get_journal_or_404(db, entry.journal_id)
-    if journal.entry_type == EntryType.TEXT_ONLY:
-        raise HTTPException(status_code=422, detail="This is a text-only journal; photos aren't allowed")
-
     photo_uploads = [p for p in photos if p.filename]
     if not photo_uploads:
         raise HTTPException(status_code=422, detail="No photos received")
@@ -373,13 +358,9 @@ def add_photos(entry_id: int, db: Session = Depends(get_db), photos: list[Upload
 @router.delete("/{entry_id}/photos/{photo_id}", response_model=EntryOut)
 def delete_photo(entry_id: int, photo_id: int, db: Session = Depends(get_db)) -> Entry:
     entry = _get_entry_or_404(db, entry_id)
-    journal = _get_journal_or_404(db, entry.journal_id)
     photo = next((p for p in entry.photos if p.id == photo_id), None)
     if photo is None:
         raise HTTPException(status_code=404, detail="Photo not found")
-
-    if journal.entry_type == EntryType.PHOTO and len(entry.photos) <= 1:
-        raise HTTPException(status_code=400, detail="A photo journal requires at least one photo per entry")
 
     _delete_photo_files(photo)
     db.delete(photo)

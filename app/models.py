@@ -1,16 +1,9 @@
 """
-SQLAlchemy data model.
-
-Kept deliberately a bit wider than the v1 UI needs (tags, starred/pinned,
-duration, notification settings) so later features don't
-require reshaping tables that already hold real data. Every Day One field
-that survives import round-trips into a column here, even if v1's UI doesn't
-expose it yet.
+SQLAlchemy data model. Schema changes go through Alembic (see alembic/).
 """
 from __future__ import annotations
 
 import enum
-import uuid
 from datetime import datetime, timezone
 
 from sqlalchemy import (
@@ -22,7 +15,6 @@ from sqlalchemy import (
     JSON,
     String,
     Text,
-    UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -30,17 +22,8 @@ from app.db import Base, UTCDateTime
 from app.services.weather import weather_icon_for_code
 
 
-def _uuid() -> str:
-    return str(uuid.uuid4())
-
-
 def _now() -> datetime:
     return datetime.now(timezone.utc)
-
-
-class EntryType(str, enum.Enum):
-    PHOTO = "photo"
-    TEXT_ONLY = "text-only"
 
 
 class EntrySource(str, enum.Enum):
@@ -60,15 +43,10 @@ class User(Base):
     avatar_path: Mapped[str | None] = mapped_column(String(500), nullable=True)  # relative to media/avatars
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_now)
 
-    push_subscriptions: Mapped[list["PushSubscription"]] = relationship(back_populates="user", cascade="all, delete-orphan")
-    notification_settings: Mapped["NotificationSettings | None"] = relationship(
-        back_populates="user", uselist=False, cascade="all, delete-orphan"
-    )
 
 
 class Journal(Base):
-    """A journal: photo diary, recipes, thoughts, ... each with its own
-    accent color, description and entry_type driving which form the frontend shows."""
+    """A journal: diary, recipes, thoughts, ... each with its own accent color and description."""
 
     __tablename__ = "journals"
 
@@ -76,8 +54,7 @@ class Journal(Base):
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     color: Mapped[str] = mapped_column(String(7), default="#007AFF")  # hex accent, iOS blue default
-    icon: Mapped[str | None] = mapped_column(String(100), nullable=True)  # filename under /import-icons
-    entry_type: Mapped[EntryType] = mapped_column(Enum(EntryType), default=EntryType.PHOTO, nullable=False)
+    icon: Mapped[str | None] = mapped_column(String(100), nullable=True)  # not used by the app yet
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
     # A journal like "Gedachten" or an old test journal you don't want
     # surfacing memories from — opt its entries out of "On This Day"
@@ -199,7 +176,7 @@ class Entry(Base):
 
     @property
     def weather_icon(self) -> str | None:
-        """One of the 8 icon names in /import-icons (clear, partly-cloudy,
+        """One of 8 icon names (clear, partly-cloudy,
         cloud, fog, drizzle, rain, snow, thunderstorm), or None if weather
         hasn't been fetched (or has no location to fetch it for)."""
         return weather_icon_for_code(self.weather_code)
@@ -240,85 +217,3 @@ class Photo(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_now)
 
     entry: Mapped["Entry"] = relationship(back_populates="photos")
-
-
-class PushSubscription(Base):
-    __tablename__ = "push_subscriptions"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
-    endpoint: Mapped[str] = mapped_column(String(500), unique=True, nullable=False)
-    p256dh_key: Mapped[str] = mapped_column(String(255))
-    auth_key: Mapped[str] = mapped_column(String(255))
-    user_agent: Mapped[str | None] = mapped_column(String(255), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_now)
-
-    user: Mapped["User"] = relationship(back_populates="push_subscriptions")
-
-
-class NotificationSettings(Base):
-    """Unused: the app schedules its own notifications. Kept so existing
-    databases keep matching the migrations."""
-
-    __tablename__ = "notification_settings"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), unique=True, nullable=False)
-
-    on_this_day_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
-    on_this_day_time: Mapped[str] = mapped_column(String(5), default="09:00")  # "HH:MM"
-
-    streak_reminder_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
-    streak_reminder_time: Mapped[str] = mapped_column(String(5), default="20:00")
-
-    weekly_recap_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
-    weekly_recap_weekday: Mapped[int] = mapped_column(Integer, default=6)  # 0=Mon .. 6=Sun
-    weekly_recap_time: Mapped[str] = mapped_column(String(5), default="18:00")
-
-    monthly_recap_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
-    monthly_recap_day: Mapped[int] = mapped_column(Integer, default=1)  # 1-28, clamped to be month-safe
-    monthly_recap_time: Mapped[str] = mapped_column(String(5), default="18:00")
-
-    timezone: Mapped[str] = mapped_column(String(64), default="Europe/Amsterdam")
-
-    user: Mapped["User"] = relationship(back_populates="notification_settings")
-
-
-class NotificationLog(Base):
-    """Records a notification actually sent, so the future scheduler can stay
-    idempotent (never send the same day's 'on this day' ping twice)."""
-
-    __tablename__ = "notification_log"
-    __table_args__ = (UniqueConstraint("user_id", "kind", "related_date", name="uq_notification_once_per_day"),)
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
-    kind: Mapped[str] = mapped_column(String(40))  # "on_this_day" | "streak_reminder" | "weekly_recap" | "monthly_recap"
-    related_date: Mapped[str] = mapped_column(String(10))  # ISO date the notification was computed for
-    sent_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_now)
-
-
-class ImportJob(Base):
-    """Tracks a Day One import as a resumable background task: which entries/
-    photos (by day_one_uuid / md5) have already landed, so a failed or re-run
-    import never duplicates data."""
-
-    __tablename__ = "import_jobs"
-
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
-    journal_id: Mapped[int] = mapped_column(ForeignKey("journals.id"), nullable=False)
-    source_filename: Mapped[str] = mapped_column(String(255))
-    status: Mapped[str] = mapped_column(String(20), default="pending")  # pending|running|done|failed
-    total_entries: Mapped[int] = mapped_column(Integer, default=0)
-    processed_entries: Mapped[int] = mapped_column(Integer, default=0)
-    failed_entries: Mapped[int] = mapped_column(Integer, default=0)
-    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
-    # Per-entry issues that didn't fail the whole job: a photo the export's
-    # JSON references but that wasn't found (missing from the zip / not
-    # pre-placed under import-data/photos/), or an entry whose import raised
-    # partway through. Each item: {"type": "missing_photos"|"failed",
-    # "entry_id"?, "entry_title", "missing_photo_count"?, "error"?}. Visible
-    # in the import-history UI so this doesn't only live in server logs.
-    warnings: Mapped[list | None] = mapped_column(JSON, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_now)
-    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_now, onupdate=_now)

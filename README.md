@@ -35,7 +35,7 @@ The app then asks whether to move your iCloud journals to the server. After a su
 
 HTTPS through a reverse proxy is recommended, and required if the server is reachable from the internet. Plain HTTP only works with an IP address or a `.local` name.
 
-With nginx, allow large uploads (photos and imports):
+With nginx, allow large uploads (photos):
 
 ```nginx
 location / {
@@ -74,11 +74,9 @@ For another port, change the left number, for example `"3000:8000"`.
 
 ## What the server does
 
-Journals, entries with photos, tags, locations (rename and merge), "On This Day", streaks and statistics, weather, Day One import, Apple Journal import (through the app), export (Day One zip or JSON), profile picture and password change. One user. Reminders are handled by the app itself.
+Journals, entries with or without photos, tags, locations (rename and merge), "On This Day", streaks and statistics, weather, export (Day One zip or JSON), profile picture and password change. One user. Reminders and importing from Day One or Apple Journal are handled by the app.
 
 Audio and video are not imported; the app warns you when something was left out.
-
-**Large Day One import:** put the `photos/` folder of the export in `data/import-data/photos/` and upload only the JSON file in the app.
 
 ## Backup and update
 

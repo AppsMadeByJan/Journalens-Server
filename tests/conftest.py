@@ -87,9 +87,9 @@ def authed_client(bootstrapped_client):
 
 @pytest.fixture()
 def photo_journal(db_session):
-    from app.models import EntryType, Journal
+    from app.models import Journal
 
-    journal = Journal(name="Dagboek", entry_type=EntryType.PHOTO, color="#FF9500")
+    journal = Journal(name="Dagboek", color="#FF9500")
     db_session.add(journal)
     db_session.commit()
     db_session.refresh(journal)
@@ -98,9 +98,9 @@ def photo_journal(db_session):
 
 @pytest.fixture()
 def text_journal(db_session):
-    from app.models import EntryType, Journal
+    from app.models import Journal
 
-    journal = Journal(name="Gedachten", entry_type=EntryType.TEXT_ONLY, color="#34C759")
+    journal = Journal(name="Gedachten", color="#34C759")
     db_session.add(journal)
     db_session.commit()
     db_session.refresh(journal)

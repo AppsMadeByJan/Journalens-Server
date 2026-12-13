@@ -1,8 +1,6 @@
-"""Reverse of dayone_import.py: our data model -> a Day One-compatible JSON
-export (a zip with one .json file at the root + photos/<md5>.<ext>, exactly
-the shape run_import_job() reads — see app/services/dayone_import.py's
-_process_entries). Exporting and re-importing (elsewhere, or as a backup
-restore) just works, no special-casing needed on either side.
+"""Our data model -> a Day One-compatible JSON export: a zip with one .json file
+per journal at the root + photos/<md5>.<ext>. The Journalens app imports that
+format, so an export doubles as a backup.
 
 Also offers a second, simpler "plain JSON" format for anyone who just wants
 a readable backup/portability dump rather than a Day One-shaped re-import —
@@ -42,6 +40,10 @@ def _iso(dt) -> str:
 
 def _slug(name: str) -> str:
     return "".join(c if c.isalnum() else "-" for c in name.lower()).strip("-") or "export"
+
+
+def _file_name(journal_name: str) -> str:
+    return "".join("-" if c in '/\\:' else c for c in journal_name).strip(" .") or "Journal"
 
 
 def _resolve_journal(db: Session, journal_id: int | None) -> Journal | None:
@@ -133,10 +135,23 @@ def build_dayone_export(db: Session, journal_id: int | None) -> tuple[bytes, str
 
             entry_dicts.append(entry_dict)
 
-        zf.writestr(
-            "Export.json",
-            json.dumps({"metadata": {"version": "1.0"}, "entries": entry_dicts}, indent=2, ensure_ascii=False),
-        )
+        # One JSON file per journal, named after it, like Day One itself does.
+        per_journal: dict[int, list[dict]] = {}
+        names: dict[int, str] = {}
+        for entry, entry_dict in zip(entries, entry_dicts):
+            per_journal.setdefault(entry.journal_id, []).append(entry_dict)
+            names[entry.journal_id] = entry.journal.name
+        used: set[str] = set()
+        for key, dicts in per_journal.items() or [(0, [])]:
+            base = _file_name(names.get(key, "Export"))
+            name, number = base, 2
+            while name.lower() in used:
+                name, number = f"{base} {number}", number + 1
+            used.add(name.lower())
+            zf.writestr(
+                f"{name}.json",
+                json.dumps({"metadata": {"version": "1.0"}, "entries": dicts}, indent=2, ensure_ascii=False),
+            )
 
     scope = _slug(journal.name) if journal is not None else "all-journals"
     db.commit()

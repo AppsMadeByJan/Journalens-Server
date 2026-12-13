@@ -2,8 +2,7 @@ import io
 import json
 import zipfile
 
-from app.models import Entry, ImportJob
-from app.services.dayone_import import run_import_job
+from app.models import Entry
 from tests.factories import make_jpeg_bytes
 
 
@@ -104,46 +103,13 @@ def test_export_json_returns_readable_dump_without_photo_bytes(authed_client, ph
     assert entry["photos"][0]["original_filename"] == "Museumbezoek.jpg"
 
 
-def test_export_dayone_round_trips_through_the_importer(
-    authed_client, db_session, test_session_factory, photo_journal, text_journal, respx_mock, tmp_path
-):
-    """The strongest correctness check: what export_dayone produces must be
-    exactly what the importer accepts — export, then feed the zip straight
-    back into run_import_job() against a different journal, and the entry
-    should land with the same title/body/location/photo."""
-    import httpx
-    from app.config import get_settings
+def test_export_keeps_journals_apart(authed_client, db_session, text_journal, photo_journal):
+    authed_client.post("/api/entries", data={"journal_id": text_journal.id, "title": "Thought"})
+    _create_entry_with_photo(authed_client, photo_journal.id, "Walk")
 
-    settings = get_settings()
-    respx_mock.get(f"{settings.photon_url}/reverse").mock(
-        return_value=httpx.Response(200, json={"type": "FeatureCollection", "features": []})
-    )
-    _create_entry_with_photo(authed_client, photo_journal.id, "Bergwandeling")
+    response = authed_client.get("/api/export/dayone")
 
-    r = authed_client.get("/api/export/dayone")
-    assert r.status_code == 200
-    zip_path = tmp_path / "roundtrip.zip"
-    zip_path.write_bytes(r.content)
-
-    # Exporting gives the entry a lasting id, so importing it on top of itself
-    # is skipped. Remove it first, as when restoring on another server.
-    db_session.expire_all()
-    db_session.delete(db_session.query(Entry).one())
-    db_session.commit()
-
-    job = ImportJob(journal_id=text_journal.id, source_filename="roundtrip.zip", status="pending")
-    db_session.add(job)
-    db_session.commit()
-    db_session.refresh(job)
-
-    run_import_job(job.id, zip_path, test_session_factory)
-
-    db_session.refresh(job)
-    assert job.status == "done"
-    assert job.failed_entries == 0
-
-    reimported = db_session.query(Entry).filter(Entry.journal_id == text_journal.id).one()
-    assert reimported.title == "Bergwandeling"
-    assert reimported.body == "Wat tekst hier."
-    assert reimported.location is not None
-    assert len(reimported.photos) == 1
+    with zipfile.ZipFile(io.BytesIO(response.content)) as zf:
+        files = {n: json.loads(zf.read(n)) for n in zf.namelist() if n.endswith(".json")}
+    assert sorted(files) == ["Dagboek.json", "Gedachten.json"]
+    assert [len(f["entries"]) for f in files.values()] == [1, 1]

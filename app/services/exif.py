@@ -1,7 +1,6 @@
 """
 EXIF extraction for manually-uploaded photos (iPhone/Mac photo library —
-these are real camera originals, unlike a Day One export's stripped copies,
-see app/services/dayone_import.py for that separate case).
+these are real camera originals).
 
 Strategy: Pillow (+ pillow-heif, so HEIC works) first — it's already a
 dependency for thumbnailing, so trying it first avoids a second file read in

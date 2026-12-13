@@ -21,7 +21,7 @@ class Base(DeclarativeBase):
 class UTCDateTime(TypeDecorator):
     """SQLite has no timezone-aware storage — even DateTime(timezone=True)
     silently comes back naive on this dialect, which made every datetime the
-    API returned ambiguous to the frontend (discovered as entry times being
+    API returned ambiguous to the app (discovered as entry times being
     off by the local UTC offset). This type stores naive-UTC and always
     hands back a tz-aware (UTC) datetime on read, so every datetime that
     flows through the ORM — and from there into API responses — is
